@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Budget Quest">
+<meta name="theme-color" content="#1A1209">
+<title>Budget Quest ⚔</title>
+
+<!-- PWA manifest inline via JS -->
+<script>
+const manifestData = {
+  name: "Budget Quest",
+  short_name: "BudgetQuest",
+  description: "節約サバイバル冒険録",
+  start_url: "./",
+  display: "standalone",
+  background_color: "#1A1209",
+  theme_color: "#1A1209",
+  orientation: "portrait",
+  icons: [
+    { src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' fill='%231A1209'/><text y='320' x='256' font-size='320' text-anchor='middle'>⚔</text></svg>", sizes: "512x512", type: "image/svg+xml" }
+  ]
+};
+const blob = new Blob([JSON.stringify(manifestData)], {type:'application/json'});
+const manifestURL = URL.createObjectURL(blob);
+document.write('<link rel="manifest" href="'+manifestURL+'">');
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --bq-gold: #C9A84C;
+    --bq-gold-light: #F0D080;
+    --bq-dark: #1A1209;
+    --bq-panel: #2A1F0E;
+    --bq-border: #5C3E1A;
+    --bq-text: #F5E6C8;
+    --bq-muted: #A08060;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: #1A1209;
+  }
+
+  #app {
+    font-family: 'Crimson Pro', serif;
+    background: #1A1209;
+    color: var(--bq-text);
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+
+  #app::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      repeating-linear-gradient(0deg, transparent, transparent 40px, rgba(90,60,20,0.04) 40px, rgba(90,60,20,0.04) 41px),
+      repeating-linear-gradient(90deg, transparent, transparent 40px, rgba(90,60,20,0.04) 40px, rgba(90,60,20,0.04) 41px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* HEADER */
+  .bq-header {
+    background: linear-gradient(180deg, #0D0900 0%, #2A1F0E 100%);
+    border-bottom: 2px solid var(--bq-border);
+    padding: calc(var(--safe-top) + 10px) 16px 10px;
+    text-align: center;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 10;
+  }
+  .bq-title {
+    font-family: 'Cinzel', serif;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--bq-gold);
+    letter-spacing: 3px;
+    text-shadow: 0 0 20px rgba(201,168,76,0.5);
+  }
+  .bq-subtitle { font-size: 10px; color: var(--bq-muted); letter-spacing: 2px; margin-top: 1px; }
+  .bq-week-label { font-size: 11px; color: var(--bq-gold); font-family: 'Cinzel', serif; margin-top: 3px; }
+
+  /* TAB BAR */
+  .tab-bar {
+    display: flex;
+    background: rgba(0,0,0,0.5);
+    border-bottom: 1px solid var(--bq-border);
+    flex-shrink: 0;
+    position: relative;
+    z-index: 10;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 10px 2px;
+    background: none;
+    border: none;
+    color: var(--bq-muted);
+    font-family: 'Cinzel', serif;
+    font-size: 9px;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: all 0.2s;
+    border-bottom: 2px solid transparent;
+  }
+  .tab-btn.active { color: var(--bq-gold); border-bottom: 2px solid var(--bq-gold); background: rgba(201,168,76,0.08); }
+
+  /* SCROLL AREA */
+  .tab-content {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    position: relative;
+    z-index: 1;
+  }
+  .tab-panel { display: none; padding-bottom: calc(var(--safe-bottom) + 20px); }
+  .tab-panel.active { display: block; }
+
+  /* SECTIONS */
+  .bq-section {
+    margin: 10px 10px 0;
+    background: rgba(42,31,14,0.85);
+    border: 1px solid var(--bq-border);
+    border-radius: 10px;
+    padding: 11px;
+  }
+  .bq-section-title {
+    font-family: 'Cinzel', serif;
+    font-size: 10px;
+    color: var(--bq-gold);
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .bq-section-title::before, .bq-section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+  }
+  .bq-section-title::before { background: linear-gradient(90deg, transparent, var(--bq-border)); }
+  .bq-section-title::after { background: linear-gradient(270deg, transparent, var(--bq-border)); }
+
+  /* HP DISPLAY */
+  .hp-display { text-align: center; margin-bottom: 8px; }
+  .hp-numbers { font-family: 'Cinzel', serif; font-size: 28px; font-weight: 700; transition: color 0.3s; }
+  .hp-label { font-size: 11px; color: var(--bq-muted); margin-top: 1px; }
+  .hp-bar-wrap {
+    background: rgba(0,0,0,0.5);
+    border: 1px solid var(--bq-border);
+    border-radius: 4px;
+    height: 22px;
+    overflow: hidden;
+    position: relative;
+  }
+  .hp-bar-inner {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.5s ease, background 0.3s ease;
+    position: relative;
+  }
+  .hp-bar-inner::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 40%;
+    background: rgba(255,255,255,0.12);
+    border-radius: 3px 3px 0 0;
+  }
+  .hp-bar-text {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 11px;
+    font-weight: 600;
+    color: #fff;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+    white-space: nowrap;
+  }
+
+  /* DAILY BUDGET */
+  .daily-banner {
+    margin-top: 8px;
+    background: rgba(0,0,0,0.35);
+    border: 1px solid var(--bq-border);
+    border-radius: 7px;
+    padding: 8px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .db-label { font-size: 10px; color: var(--bq-muted); margin-bottom: 2px; }
+  .db-value { font-family: 'Cinzel', serif; font-size: 22px; font-weight: 700; transition: color 0.3s; }
+  .db-right { text-align: right; font-size: 11px; color: var(--bq-muted); line-height: 1.5; }
+  .db-right b { color: var(--bq-gold); }
+
+  /* NOTICE */
+  .notice-banner {
+    background: rgba(231,76,60,0.2);
+    border: 1px solid rgba(231,76,60,0.5);
+    border-radius: 6px;
+    padding: 7px 10px;
+    text-align: center;
+    font-size: 12px;
+    color: #E74C3C;
+    margin-top: 8px;
+    font-style: italic;
+  }
+
+  /* FORM */
+  .form-label { font-size: 11px; color: var(--bq-muted); margin-bottom: 4px; }
+  .form-row { margin-bottom: 10px; }
+  .form-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+
+  .bq-input {
+    background: rgba(0,0,0,0.45);
+    border: 1px solid var(--bq-border);
+    border-radius: 7px;
+    color: var(--bq-text);
+    font-family: 'Crimson Pro', serif;
+    font-size: 16px;
+    padding: 9px 10px;
+    width: 100%;
+    outline: none;
+    -webkit-appearance: none;
+  }
+  .bq-input:focus { border-color: var(--bq-gold); }
+  input[type="date"].bq-input { color-scheme: dark; }
+
+  /* PLACE BUTTONS */
+  .place-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; margin-bottom: 5px; }
+  .place-grid-3-2 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; }
+
+  .place-btn {
+    background: rgba(0,0,0,0.3);
+    border: 2px solid var(--bq-border);
+    border-radius: 7px;
+    color: var(--bq-muted);
+    font-family: 'Crimson Pro', serif;
+    font-size: 12px;
+    padding: 8px 3px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+    line-height: 1.2;
+  }
+  .place-btn .mult { font-size: 10px; display: block; margin-top: 3px; opacity: 0.8; }
+  .place-btn.sel-normal { border-color: #F0D080; color: #F0D080; background: rgba(201,168,76,0.18); box-shadow: 0 0 10px rgba(201,168,76,0.3); }
+  .place-btn.sel-warn { border-color: #F39C12; color: #F39C12; background: rgba(243,156,18,0.15); box-shadow: 0 0 10px rgba(243,156,18,0.3); }
+  .place-btn.sel-danger { border-color: #E74C3C; color: #E74C3C; background: rgba(231,76,60,0.15); box-shadow: 0 0 10px rgba(231,76,60,0.3); }
+
+  /* ACTION BUTTONS */
+  .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .action-btn {
+    background: rgba(0,0,0,0.3);
+    border: 2px solid var(--bq-border);
+    border-radius: 7px;
+    color: var(--bq-muted);
+    font-family: 'Crimson Pro', serif;
+    font-size: 12px;
+    padding: 9px 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+    line-height: 1.2;
+  }
+  .action-btn .bon { font-size: 10px; display: block; margin-top: 3px; opacity: 0.8; }
+  .action-btn.sel { border-color: #2ECC71; color: #2ECC71; background: rgba(46,204,113,0.15); box-shadow: 0 0 10px rgba(46,204,113,0.3); }
+
+  /* MEMO */
+  .memo-input {
+    background: rgba(0,0,0,0.4);
+    border: 1px solid var(--bq-border);
+    border-radius: 7px;
+    color: var(--bq-text);
+    font-family: 'Crimson Pro', serif;
+    font-size: 15px;
+    padding: 8px 10px;
+    width: 100%;
+    outline: none;
+    resize: none;
+  }
+  .memo-input:focus { border-color: var(--bq-gold); }
+
+  /* DAMAGE PREVIEW */
+  .dmg-preview {
+    background: rgba(0,0,0,0.4);
+    border: 1px solid var(--bq-border);
+    border-radius: 7px;
+    padding: 10px;
+    margin-bottom: 10px;
+    text-align: center;
+  }
+  .dmg-preview .dlabel { font-size: 10px; color: var(--bq-muted); }
+  .dmg-preview .dvalue { font-family: 'Cinzel', serif; font-size: 24px; font-weight: 700; }
+  .dmg-preview .ddetail { font-size: 10px; color: var(--bq-muted); margin-top: 3px; }
+
+  /* SUBMIT */
+  .submit-btn {
+    width: 100%;
+    padding: 13px;
+    background: linear-gradient(180deg, #8B4513 0%, #5C2E0A 100%);
+    border: 1px solid var(--bq-gold);
+    border-radius: 9px;
+    color: var(--bq-gold);
+    font-family: 'Cinzel', serif;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.15s;
+    -webkit-appearance: none;
+  }
+  .submit-btn:active { transform: scale(0.97); opacity: 0.85; }
+
+  /* LOG */
+  .log-date-group {
+    font-family: 'Cinzel', serif;
+    font-size: 10px;
+    color: var(--bq-gold);
+    padding: 8px 0 4px;
+    border-bottom: 1px solid rgba(92,62,26,0.4);
+    margin-bottom: 4px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .log-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 7px 0;
+    border-bottom: 1px solid rgba(92,62,26,0.3);
+  }
+  .log-item:last-child { border-bottom: none; }
+  .log-name { font-size: 13px; }
+  .log-meta { font-size: 10px; color: var(--bq-muted); margin-top: 2px; }
+  .log-dmg { font-family: 'Cinzel', serif; font-weight: 700; font-size: 15px; color: #E74C3C; white-space: nowrap; }
+  .log-del { background: none; border: none; color: var(--bq-muted); cursor: pointer; font-size: 20px; padding: 2px 6px; }
+
+  /* TAGS */
+  .tag { display: inline-block; font-size: 9px; padding: 1px 5px; border-radius: 4px; margin-left: 4px; vertical-align: middle; }
+  .tag-n { background: rgba(92,62,26,0.4); color: var(--bq-muted); border: 1px solid var(--bq-border); }
+  .tag-w { background: rgba(243,156,18,0.2); color: #F39C12; border: 1px solid rgba(243,156,18,0.4); }
+  .tag-d { background: rgba(231,76,60,0.2); color: #E74C3C; border: 1px solid rgba(231,76,60,0.4); }
+  .tag-b { background: rgba(46,204,113,0.2); color: #2ECC71; border: 1px solid rgba(46,204,113,0.4); }
+
+  /* STATS */
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .stat-card { background: rgba(0,0,0,0.3); border: 1px solid var(--bq-border); border-radius: 7px; padding: 10px; text-align: center; }
+  .stat-card .sl { font-size: 10px; color: var(--bq-muted); }
+  .stat-card .sv { font-family: 'Cinzel', serif; font-size: 17px; font-weight: 700; margin-top: 3px; }
+
+  /* HISTORY */
+  .hist-week { background: rgba(42,31,14,0.85); border: 1px solid var(--bq-border); border-radius: 9px; padding: 11px; margin-bottom: 9px; }
+  .hist-title { font-family: 'Cinzel', serif; font-size: 12px; color: var(--bq-gold); margin-bottom: 6px; }
+  .hist-row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 3px; }
+  .hist-detail { font-size: 10px; color: var(--bq-muted); margin-top: 4px; }
+  .survived { color: #2ECC71; }
+  .defeated { color: #E74C3C; }
+
+  /* EMPTY */
+  .empty { text-align: center; color: var(--bq-muted); font-size: 13px; font-style: italic; padding: 20px 0; }
+
+  /* SETTINGS */
+  .setting-row { margin-bottom: 14px; }
+  .setting-info { font-size: 11px; color: var(--bq-muted); line-height: 1.8; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--bq-border); }
+  .setting-info b { color: var(--bq-gold); }
+
+  /* ANIMATIONS */
+  .danger-flash { animation: dFlash 0.5s ease-out; }
+  @keyframes dFlash { 0%,100%{background:rgba(42,31,14,0.85)} 50%{background:rgba(231,76,60,0.25)} }
+  .heal-flash { animation: hFlash 0.5s ease-out; }
+  @keyframes hFlash { 0%,100%{background:rgba(42,31,14,0.85)} 50%{background:rgba(46,204,113,0.25)} }
+
+  .save-btn {
+    padding: 9px 16px;
+    background: linear-gradient(180deg, #8B4513 0%, #5C2E0A 100%);
+    border: 1px solid var(--bq-gold);
+    border-radius: 7px;
+    color: var(--bq-gold);
+    font-family: 'Cinzel', serif;
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .danger-btn {
+    width: 100%;
+    padding: 11px;
+    background: linear-gradient(180deg, #4A1515 0%, #2A0A0A 100%);
+    border: 1px solid #E74C3C;
+    border-radius: 9px;
+    color: #E74C3C;
+    font-family: 'Cinzel', serif;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .inline-row { display: flex; gap: 8px; align-items: center; }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- HEADER -->
+  <div class="bq-header">
+    <div class="bq-title">⚔ BUDGET QUEST ⚔</div>
+    <div class="bq-subtitle">節約サバイバル冒険録</div>
+    <div class="bq-week-label" id="weekLabel"></div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="showTab('battle')">⚔ バトル</button>
+    <button class="tab-btn" onclick="showTab('log')">📜 記録</button>
+    <button class="tab-btn" onclick="showTab('history')">🏆 歴代</button>
+    <button class="tab-btn" onclick="showTab('settings')">⚙ 設定</button>
+  </div>
+
+  <!-- SCROLL AREA -->
+  <div class="tab-content">
+
+    <!-- BATTLE -->
+    <div id="panel-battle" class="tab-panel active">
+      <div class="bq-section" id="hpSection">
+        <div class="bq-section-title">勇者のHP（残予算）</div>
+        <div class="hp-display">
+          <div class="hp-numbers" id="hpNumbers">¥10,000</div>
+          <div class="hp-label" id="hpLabel">残HP / ¥10,000</div>
+        </div>
+        <div class="hp-bar-wrap">
+          <div class="hp-bar-inner" id="hpBar" style="width:100%;background:#2ECC71;"></div>
+          <div class="hp-bar-text" id="hpBarText">100%</div>
+        </div>
+        <div id="dangerNotice"></div>
+        <div class="daily-banner">
+          <div>
+            <div class="db-label">1日あたり使える額</div>
+            <div class="db-value" id="dailyValue">¥—</div>
+          </div>
+          <div class="db-right" id="dailySub"></div>
+        </div>
+      </div>
+
+      <div class="bq-section">
+        <div class="bq-section-title">支出を入力（攻撃を受ける）</div>
+
+        <div class="form-2col">
+          <div>
+            <div class="form-label">💰 金額（円）</div>
+            <input class="bq-input" type="number" id="amountInput" placeholder="0" min="0" inputmode="numeric" oninput="updatePreview()">
+          </div>
+          <div>
+            <div class="form-label">📅 日付</div>
+            <input class="bq-input" type="date" id="dateInput">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-label">📍 場所（ダメージ倍率）</div>
+          <div class="place-grid-3" style="margin-bottom:5px;">
+            <button class="place-btn sel-normal" data-place="normal" data-mult="1.0" data-sel="normal" onclick="selectPlace(this)">スーパー等<span class="mult">× 1.0</span></button>
+            <button class="place-btn" data-place="conveni" data-mult="1.2" data-sel="warn" onclick="selectPlace(this)">コンビニ<span class="mult">× 1.2 ⚠</span></button>
+            <button class="place-btn" data-place="cafe" data-mult="1.2" data-sel="warn" onclick="selectPlace(this)">カフェ<span class="mult">× 1.2 ⚠</span></button>
+          </div>
+          <div class="place-grid-3-2">
+            <button class="place-btn" data-place="izakaya" data-mult="1.2" data-sel="warn" onclick="selectPlace(this)">居酒屋<span class="mult">× 1.2 ⚠</span></button>
+            <button class="place-btn" data-place="vending" data-mult="1.5" data-sel="danger" onclick="selectPlace(this)">自販機<span class="mult">× 1.5 💀</span></button>
+            <button class="place-btn" data-place="delivery" data-mult="1.5" data-sel="danger" onclick="selectPlace(this)">配達系<span class="mult">× 1.5 💀</span></button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-label">✨ 善行ボーナス（複数選択可）</div>
+          <div class="action-grid">
+            <button class="action-btn" data-action="cook" data-bonus="500" onclick="toggleAction(this)">🍳 自炊・弁当<span class="bon">+¥500 回復</span></button>
+            <button class="action-btn" data-action="water" data-bonus="200" onclick="toggleAction(this)">💧 水筒持参<span class="bon">+¥200 回復</span></button>
+            <button class="action-btn" data-action="sale" data-bonus="300" onclick="toggleAction(this)">🏷 セール・クーポン<span class="bon">+¥300 回復</span></button>
+            <button class="action-btn" data-action="plan" data-bonus="400" onclick="toggleAction(this)">📋 事前計画購入<span class="bon">+¥400 回復</span></button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-label">📝 メモ（任意）</div>
+          <textarea class="memo-input" id="memoInput" rows="2" placeholder="何を買ったか..."></textarea>
+        </div>
+
+        <div class="dmg-preview">
+          <div class="dlabel">⚔ 最終ダメージ（予測）</div>
+          <div class="dvalue" id="previewValue" style="color:#E74C3C;">¥0</div>
+          <div class="ddetail" id="previewDetail">金額を入力してください</div>
+        </div>
+        <button class="submit-btn" onclick="submitExpense()">⚔ ダメージを受ける ⚔</button>
+      </div>
+    </div>
+
+    <!-- LOG -->
+    <div id="panel-log" class="tab-panel">
+      <div class="bq-section">
+        <div class="bq-section-title">今週の戦闘記録</div>
+        <div id="logList"><div class="empty">まだ支出がありません</div></div>
+      </div>
+      <div class="bq-section" style="margin-top:10px;">
+        <div class="bq-section-title">今週の統計</div>
+        <div class="stats-grid">
+          <div class="stat-card"><div class="sl">合計支出</div><div class="sv" id="statTotal">¥0</div></div>
+          <div class="stat-card"><div class="sl">合計ダメージ</div><div class="sv" id="statDmg" style="color:#E74C3C;">¥0</div></div>
+          <div class="stat-card"><div class="sl">善行回復</div><div class="sv" id="statBonus" style="color:#2ECC71;">¥0</div></div>
+          <div class="stat-card"><div class="sl">支出回数</div><div class="sv" id="statCount">0回</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HISTORY -->
+    <div id="panel-history" class="tab-panel">
+      <div style="margin: 10px 10px 0;" id="historyList">
+        <div class="empty">歴代記録はまだありません</div>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div id="panel-settings" class="tab-panel">
+      <div class="bq-section">
+        <div class="bq-section-title">冒険者設定</div>
+        <div class="setting-row">
+          <div class="form-label">⚔ 週間予算（最大HP）</div>
+          <div class="inline-row">
+            <input class="bq-input" type="number" id="maxHpInput" placeholder="10000" min="1000" step="1000" inputmode="numeric">
+            <button class="save-btn" onclick="saveSettings()">保存</button>
+          </div>
+        </div>
+        <div class="setting-row" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--bq-border);">
+          <div class="form-label" style="margin-bottom:8px;">⚠ 週次リセット</div>
+          <button class="danger-btn" onclick="forceReset()">強制リセット（テスト用）</button>
+        </div>
+        <div class="setting-info">
+          <b>計算式：</b> 最終ダメージ＝（金額×場所倍率）－善行ボーナス合計<br>
+          <b style="color:#ccc;">× 1.0：</b> スーパー等<br>
+          <b style="color:#F39C12;">× 1.2：</b> コンビニ／カフェ／居酒屋<br>
+          <b style="color:#E74C3C;">× 1.5：</b> 自販機／配達系<br>
+          <b style="color:#2ECC71;">ボーナス：</b> 自炊+500／水筒+200／セール+300／計画+400
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end tab-content -->
+</div><!-- end app -->
+
+<script>
+// ── STATE ──────────────────────────────────────────────
+const STORAGE_KEY = 'budgetQuestPWA_v1';
+let S = { maxHp: 10000, currentHp: 10000, expenses: [], weekStart: null, history: [] };
+let selPlace = { id: 'normal', mult: 1.0, sel: 'normal' };
+let selActions = {};
+
+const placeLabels = { normal:'スーパー等', conveni:'コンビニ', cafe:'カフェ', izakaya:'居酒屋', vending:'自販機', delivery:'配達系' };
+const placeTagCls  = { normal:'tag-n', conveni:'tag-w', cafe:'tag-w', izakaya:'tag-w', vending:'tag-d', delivery:'tag-d' };
+const actionLabels = { cook:'自炊', water:'水筒', sale:'セール', plan:'計画' };
+const DOW = ['日','月','火','水','木','金','土'];
+
+// ── STORAGE ────────────────────────────────────────────
+function load() { try { const r=localStorage.getItem(STORAGE_KEY); if(r) S=Object.assign(S,JSON.parse(r)); } catch(e){} }
+function save() { try { localStorage.setItem(STORAGE_KEY,JSON.stringify(S)); } catch(e){} }
+
+// ── DATE UTILS ─────────────────────────────────────────
+function getMonday(ts) {
+  const d=new Date(ts); const day=d.getDay();
+  d.setDate(d.getDate()-day+(day===0?-6:1));
+  d.setHours(0,0,0,0); return d.getTime();
+}
+function todayStr() {
+  const d=new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function daysLeft() {
+  if (!S.weekStart) return 7;
+  const sundayEnd = S.weekStart + 7*86400000- 1;
+  const now = Date.now();
+  if (now >= sundayEnd) return 1;
+  const diff = Math.ceil((sundayEnd - now) / 86400000);
+  return Math.max(1, diff);
+}
+
+// ── WEEK RESET ─────────────────────────────────────────
+function checkReset() {
+  const mon = getMonday(Date.now());
+  if (!S.weekStart) { S.weekStart=mon; save(); return; }
+  if (S.weekStart < mon) {
+    S.history.unshift({
+      weekStart: S.weekStart, maxHp: S.maxHp, finalHp: S.currentHp,
+      expCount: S.expenses.length, survived: S.currentHp>0,
+      totalDamage: S.expenses.reduce((s,e)=>s+e.finalDamage,0),
+      totalSpent:  S.expenses.reduce((s,e)=>s+e.amount,0)
+    });
+    if (S.history.length>20) S.history=S.history.slice(0,20);
+    S.weekStart=mon; S.currentHp=S.maxHp; S.expenses=[];
+    save();
+  }
+}
+
+// ── HP DISPLAY ─────────────────────────────────────────
+function updateHp() {
+  const pct = Math.max(0, Math.min(100, (S.currentHp/S.maxHp)*100));
+  const color = pct>=50?'#2ECC71':pct>=20?'#F39C12':'#E74C3C';
+  document.getElementById('hpBar').style.width = pct+'%';
+  document.getElementById('hpBar').style.background = color;
+  document.getElementById('hpNumbers').textContent = '¥'+S.currentHp.toLocaleString();
+  document.getElementById('hpNumbers').style.color = color;
+  document.getElementById('hpLabel').textContent = `残HP / ¥${S.maxHp.toLocaleString()}`;
+  document.getElementById('hpBarText').textContent = Math.round(pct)+'%';
+
+  // week label
+  if (S.weekStart) {
+    const s=new Date(S.weekStart), e=new Date(S.weekStart+6*86400000);
+    const f=d=>`${d.getMonth()+1}/${d.getDate()}`;
+    document.getElementById('weekLabel').textContent = `${s.getFullYear()} ${f(s)}(月)〜${f(e)}(日)`;
+  }
+
+  // danger
+  const dn = document.getElementById('dangerNotice');
+  dn.innerHTML = S.currentHp<=0
+    ? '<div class="notice-banner">💀 予算オーバー！ゲームオーバー状態</div>'
+    : pct<20 ? '<div class="notice-banner">⚠ 危険域！残りHP僅少です</div>' : '';
+
+  // daily budget
+  const days = daysLeft();
+  const daily = S.currentHp>0 ? Math.floor(S.currentHp/days) : 0;
+  const dv = document.getElementById('dailyValue');
+  dv.textContent = S.currentHp<=0 ? '¥0' : '¥'+daily.toLocaleString();
+  dv.style.color = daily>3000?'#2ECC71':daily>1000?'#F39C12':'#E74C3C';
+  document.getElementById('dailySub').innerHTML = `残り<b>${days}</b>日<br>残予算 ¥${Math.max(0,S.currentHp).toLocaleString()}`;
+}
+
+// ── PLACE SELECT ───────────────────────────────────────
+function selectPlace(btn) {
+  document.querySelectorAll('.place-btn').forEach(b=>{
+    b.className='place-btn';
+  });
+  selPlace = { id: btn.dataset.place, mult: parseFloat(btn.dataset.mult), sel: btn.dataset.sel };
+  btn.classList.add('sel-'+btn.dataset.sel);
+  updatePreview();
+}
+
+// ── ACTION TOGGLE ──────────────────────────────────────
+function toggleAction(btn) {
+  const id=btn.dataset.action, bonus=parseInt(btn.dataset.bonus);
+  if (selActions[id]) { delete selActions[id]; btn.classList.remove('sel'); }
+  else { selActions[id]=bonus; btn.classList.add('sel'); }
+  updatePreview();
+}
+
+// ── CALC & PREVIEW ─────────────────────────────────────
+function calcDamage(amount) {
+  const bonus = Object.values(selActions).reduce((s,v)=>s+v,0);
+  const raw   = Math.round(amount * selPlace.mult);
+  const final = Math.max(0, raw - bonus);
+  return { raw, bonus, final };
+}
+function updatePreview() {
+  const amount = parseFloat(document.getElementById('amountInput').value)||0;
+  const pv=document.getElementById('previewValue'), pd=document.getElementById('previewDetail');
+  if (amount<=0) { pv.textContent='¥0'; pv.style.color='#E74C3C'; pd.textContent='金額を入力してください'; return; }
+  const {raw,bonus,final}=calcDamage(amount);
+  pv.textContent = final<=0 ? '¥0（善行で完全回復！）' : '-¥'+final.toLocaleString();
+  pv.style.color = final<=0 ? '#2ECC71' : '#E74C3C';
+  let d = `¥${amount.toLocaleString()} × ${selPlace.mult} = ¥${raw.toLocaleString()}`;
+  if (bonus>0) d += ` − ¥${bonus.toLocaleString()}（善行ボーナス）`;
+  pd.textContent = d;
+}
+
+// ── SUBMIT ─────────────────────────────────────────────
+function submitExpense() {
+  const amount = parseFloat(document.getElementById('amountInput').value)||0;
+  if (amount<=0) { alert('金額を入力してください'); return; }
+  const dateVal = document.getElementById('dateInput').value || todayStr();
+  const memo    = document.getElementById('memoInput').value.trim() || '支出';
+  const {raw,bonus,final} = calcDamage(amount);
+
+  S.expenses.push({
+    id: Date.now(), amount, placeId: selPlace.id, mult: selPlace.mult,
+    actions: Object.keys(selActions), bonus, raw, finalDamage: final,
+    memo, date: dateVal,
+    time: new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})
+  });
+  S.currentHp -= final;
+  save();
+
+  // flash
+  const sec = document.getElementById('hpSection');
+  sec.classList.add(final>0?'danger-flash':'heal-flash');
+  setTimeout(()=>sec.classList.remove('danger-flash','heal-flash'), 600);
+
+  // reset form
+  document.getElementById('amountInput').value='';
+  document.getElementById('memoInput').value='';
+  document.getElementById('dateInput').value=todayStr();
+  selActions={};
+  document.querySelectorAll('.action-btn').forEach(b=>b.classList.remove('sel'));
+  updatePreview();
+  updateHp();
+}
+
+// ── LOG RENDER ─────────────────────────────────────────
+function renderLog() {
+  const list = document.getElementById('logList');
+  if (S.expenses.length===0) { list.innerHTML='<div class="empty">まだ支出がありません</div>'; updateStats(); return; }
+
+  const sorted = [...S.expenses].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+  const byDate = {};
+  sorted.forEach(e=>{ if(!byDate[e.date]) byDate[e.date]=[]; byDate[e.date].push(e); });
+
+  let html='';
+  for (const [date,entries] of Object.entries(byDate)) {
+    const d = new Date(date+'T12:00:00');
+    const dayTotal = entries.reduce((s,e)=>s+e.finalDamage,0);
+    const mm=date.slice(5,7), dd=date.slice(8,10);
+    html+=`<div class="log-date-group"><span>${mm}/${dd}(${DOW[d.getDay()]})</span><span>計 -¥${dayTotal.toLocaleString()}</span></div>`;
+    entries.forEach(e=>{
+      const bt = e.actions.map(a=>`<span class="tag tag-b">✨${actionLabels[a]||a}</span>`).join('');
+      html+=`<div class="log-item">
+        <div>
+          <div class="log-name">${e.memo}<span class="tag ${placeTagCls[e.placeId]||'tag-n'}">${placeLabels[e.placeId]||e.placeId}</span>${bt}</div>
+          <div class="log-meta">${e.time}／¥${e.amount.toLocaleString()}×${e.mult}${e.bonus>0?' −¥'+e.bonus.toLocaleString():''}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:2px;">
+          <div class="log-dmg">-¥${e.finalDamage.toLocaleString()}</div>
+          <button class="log-del" onclick="deleteEntry(${e.id})">×</button>
+        </div>
+      </div>`;
+    });
+  }
+  list.innerHTML=html;
+  updateStats();
+}
+function updateStats() {
+  const tot  = S.expenses.reduce((s,e)=>s+e.amount,0);
+  const totD = S.expenses.reduce((s,e)=>s+e.finalDamage,0);
+  const totB = S.expenses.reduce((s,e)=>s+e.bonus,0);
+  document.getElementById('statTotal').textContent='¥'+tot.toLocaleString();
+  document.getElementById('statDmg').textContent='¥'+totD.toLocaleString();
+  document.getElementById('statBonus').textContent='¥'+totB.toLocaleString();
+  document.getElementById('statCount').textContent=S.expenses.length+'回';
+}
+function deleteEntry(id) {
+  const e=S.expenses.find(x=>x.id===id); if(!e) return;
+  S.currentHp+=e.finalDamage;
+  S.expenses=S.expenses.filter(x=>x.id!==id);
+  save(); updateHp(); renderLog();
+}
+
+// ── HISTORY ────────────────────────────────────────────
+function renderHistory() {
+  const el=document.getElementById('historyList');
+  if(S.history.length===0){el.innerHTML='<div class="empty">歴代記録はまだありません</div>';return;}
+  el.innerHTML=S.history.map(w=>{
+    const s=new Date(w.weekStart), e2=new Date(w.weekStart+6*86400000);
+    const f=d=>`${d.getMonth()+1}/${d.getDate()}`;
+    const pct=Math.round((w.finalHp/w.maxHp)*100);
+    const status=w.survived
+      ?`<span class="survived">✅ SURVIVED (残${pct}%)</span>`
+      :`<span class="defeated">💀 DEFEATED</span>`;
+    return `<div class="hist-week">
+      <div class="hist-title">${s.getFullYear()} ${f(s)}(月)〜${f(e2)}(日)</div>
+      <div class="hist-row"><span>予算 ¥${w.maxHp.toLocaleString()} ／ ${w.expCount}件</span>${status}</div>
+      <div class="hist-detail">支出 ¥${(w.totalSpent||0).toLocaleString()} ／ ダメージ ¥${w.totalDamage.toLocaleString()} ／ 残HP ¥${Math.max(0,w.finalHp).toLocaleString()}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── TAB NAV ────────────────────────────────────────────
+function showTab(name) {
+  const tabs=['battle','log','history','settings'];
+  tabs.forEach(t=>{
+    document.getElementById('panel-'+t).classList.toggle('active', t===name);
+  });
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active', tabs[i]===name));
+  if(name==='log') renderLog();
+  if(name==='history') renderHistory();
+  if(name==='settings') document.getElementById('maxHpInput').value=S.maxHp;
+}
+
+// ── SETTINGS ───────────────────────────────────────────
+function saveSettings() {
+  const val=parseInt(document.getElementById('maxHpInput').value)||10000;
+  const diff=val-S.maxHp;
+  S.maxHp=val; S.currentHp=Math.min(S.currentHp+diff, val);
+  save(); updateHp(); alert('設定を保存しました！');
+}
+function forceReset() {
+  if(!confirm('本当にリセットしますか？現在の記録はアーカイブされます。')) return;
+  S.history.unshift({
+    weekStart: S.weekStart||Date.now(), maxHp: S.maxHp, finalHp: S.currentHp,
+    expCount: S.expenses.length, survived: S.currentHp>0,
+    totalDamage: S.expenses.reduce((s,e)=>s+e.finalDamage,0),
+    totalSpent:  S.expenses.reduce((s,e)=>s+e.amount,0)
+  });
+  S.weekStart=getMonday(Date.now()); S.currentHp=S.maxHp; S.expenses=[];
+  save(); updateHp(); showTab('battle');
+  alert('週次リセット完了！新たな冒険が始まります。');
+}
+
+// ── INIT ───────────────────────────────────────────────
+load();
+checkReset();
+document.getElementById('dateInput').value = todayStr();
+updateHp();
+</script>
+</body>
+</html>
